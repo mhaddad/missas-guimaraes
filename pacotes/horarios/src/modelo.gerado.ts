@@ -12,6 +12,12 @@ export type Id = string;
 export type Id1 = string;
 /**
  * This interface was referenced by `Local`'s JSON-Schema
+ * via the `definition` "hora".
+ */
+
+export type Hora = string;
+/**
+ * This interface was referenced by `Local`'s JSON-Schema
  * via the `definition` "tipo_celebracao".
  */
 
@@ -22,12 +28,6 @@ export type TipoCelebracao = "missa" | "confissoes" | "adoracao" | "terco" | "ou
  */
 
 export type Dia = "seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom" | "santo";
-/**
- * This interface was referenced by `Local`'s JSON-Schema
- * via the `definition` "hora".
- */
-
-export type Hora = string;
 /**
  * This interface was referenced by `Local`'s JSON-Schema
  * via the `definition` "data".
@@ -56,6 +56,24 @@ export interface Local {
    */
   dias_santos: "horario_domingo" | "horario_proprio" | "horario_habitual" | null;
   acessibilidade?: string | null;
+  /**
+   * Quando a igreja está aberta fora das missas (visitas, oração, adoração ao Santíssimo). periodos vazio: só abre para as missas. Ausente ou null: desconhecido.
+   */
+  abertura?: {
+    periodos: {
+      /**
+       * @minItems 1
+       */
+      dias: [
+        "seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom",
+        ...("seg" | "ter" | "qua" | "qui" | "sex" | "sab" | "dom")[],
+      ];
+      de: Hora;
+      ate: Hora;
+    }[];
+    motivos?: ("visitas" | "oracao" | "adoracao")[];
+    nota?: string;
+  } | null;
   /**
    * Fotografia da igreja (exterior ou interior) na página da paróquia. Só imagens com autorização ou licença livre, com o crédito.
    */

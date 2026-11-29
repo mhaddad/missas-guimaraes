@@ -131,6 +131,14 @@
   "alteracaoNova": "{data}: {tipo} a las {hora}",
   "notas": "Notas",
   "emPortugues": "(en portugués)",
+  "abertura": "Abierta fuera de las misas",
+  "aberturaSoMissas": "Solo abre para las misas.",
+  "aberturaPara": "Para",
+  "motivosAbertura": {
+    "visitas": "visitas",
+    "oracao": "oración personal",
+    "adoracao": "adoración al Santísimo"
+  },
   "solenidadesTitulo": "Próximos días de precepto y solemnidades",
   "solenidadesTexto": "En los días de precepto, como los domingos, los católicos están llamados a participar en la Misa.",
   "verHorarios": "Ver horarios",

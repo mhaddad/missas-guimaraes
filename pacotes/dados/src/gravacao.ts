@@ -125,6 +125,7 @@ export const CAMPOS_ALTERACAO: readonly string[] = [
   "localidade",
   "freguesia",
   "geo",
+  "abertura",
 ];
 
 /** Campos que só um administrador muda numa `alteracao`: mostrar ou esconder um local no site. */

@@ -30,6 +30,8 @@ describe("tratarRotas", () => {
     expect(indexavel("/paroquia/nespereira/", "producao")).toBe(true);
     expect(indexavel("/fragmentos/pt-PT/nespereira/", "producao")).toBe(false);
     expect(indexavel("/fragmentos/en/nespereira/", "producao")).toBe(false);
+    expect(indexavel("/atualizar/", "producao")).toBe(false);
+    expect(indexavel("/atualizar/abcdefghijkmnpqr/", "producao")).toBe(false);
     expect(indexavel("/", "homologacao")).toBe(false);
   });
 

@@ -25,6 +25,8 @@ export interface ContextoValidacao {
 const HORA_MINIMA = "06:00";
 const HORA_MAXIMA = "22:30";
 const NOTA_MAXIMA = 40;
+/** Períodos de abertura fora das missas (por exemplo, manhã e tarde em cada dia). */
+export const MAX_PERIODOS_ABERTURA = 14;
 
 function horaEstranha(hora: string): boolean {
   return hora !== "00:00" && (hora < HORA_MINIMA || hora > HORA_MAXIMA);
@@ -50,6 +52,17 @@ export function validar(local: Local, contexto: ContextoValidacao = {}): Problem
     }
     return lista;
   };
+
+  // Horário de abertura fora das missas: cada período fecha depois de abrir.
+  (local.abertura?.periodos ?? []).forEach((p, i) => {
+    if (minutosDaHora(p.ate) <= minutosDaHora(p.de))
+      erro(
+        `abertura.periodos[${i}].ate`,
+        "a hora a que fecha tem de ser depois da hora a que abre",
+      );
+  });
+  if ((local.abertura?.periodos.length ?? 0) > MAX_PERIODOS_ABERTURA)
+    erro("abertura.periodos", `no máximo ${MAX_PERIODOS_ABERTURA} períodos de abertura`);
 
   const vistas = new Map<string, number>();
   local.horarios.forEach((regra, i) => {

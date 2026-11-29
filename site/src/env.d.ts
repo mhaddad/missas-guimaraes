@@ -22,6 +22,17 @@ declare namespace App {
       local: import("@missas/horarios").Local;
       entidade: import("@missas/horarios").Entidade;
     };
+    /**
+     * Atualização guiada (`/atualizar/`): as paróquias e os seus locais publicados (todas no link
+     * geral; só a do código no link de uma paróquia). `invalido`: o código não existe (ou foi
+     * substituído por outro).
+     */
+    atualizar?: {
+      codigo: string | null;
+      invalido: boolean;
+      entidades: import("@missas/horarios").Entidade[];
+      locais: import("@missas/horarios").Local[];
+    };
     /** Painel, *Visão geral* (só administradores). */
     visaoGeral?: import("@missas/worker").VisaoGeral;
     /** Painel, lista das paróquias (já filtrada pelo âmbito da pessoa). */

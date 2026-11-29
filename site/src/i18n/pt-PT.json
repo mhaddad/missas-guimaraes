@@ -131,6 +131,14 @@
   "alteracaoNova": "{data}: {tipo} às {hora}",
   "notas": "Notas",
   "emPortugues": "(em português)",
+  "abertura": "Aberta fora das missas",
+  "aberturaSoMissas": "Só abre para as missas.",
+  "aberturaPara": "Para",
+  "motivosAbertura": {
+    "visitas": "visitas",
+    "oracao": "oração pessoal",
+    "adoracao": "adoração ao Santíssimo"
+  },
   "solenidadesTitulo": "Próximos dias santos e solenidades",
   "solenidadesTexto": "Nos dias santos de preceito, como ao domingo, os católicos são chamados a participar na Missa.",
   "verHorarios": "Ver horários",

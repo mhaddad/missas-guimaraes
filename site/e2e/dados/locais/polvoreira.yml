@@ -13,6 +13,15 @@ geo:
   lon: -8.307648
 publicar: true
 dias_santos: null
+abertura:
+  periodos:
+  - dias: [seg, ter, qua, qui, sex]
+    de: '09:00'
+    ate: '12:00'
+  motivos:
+  - visitas
+  - oracao
+  nota: A chave está na casa ao lado.
 horarios:
 - tipo: missa
   dias: [sab]

@@ -12,6 +12,9 @@
  *   GET/POST /api/acessos · PUT /api/acessos/:id   só administradores
  *   GET  /api/relatos?estado=…&entidade=…      relatos do público no âmbito da pessoa
  *   PATCH /api/relatos/:id                     estado de um relato (aberto, resolvido, descartado)
+ *   GET  /api/envios?estado=…&entidade=…       atualizações enviadas pelas paróquias (só admin)
+ *   GET/PATCH /api/envios/:id                  um envio; o seu estado (pendente, tratado, descartado)
+ *   GET/POST /api/entidades/:id/ligacao        link de atualização da paróquia (só admin)
  *
  * Em todos os pedidos: sessão válida (cookie) e contacto ativo; âmbito (`podeVer`). Nas
  * escritas: mesma origem e `application/json` (contra CSRF; no envio de imagens, `image/webp` ou
@@ -25,6 +28,7 @@ import {
   estadoNaGravacao,
   gravar,
   historicoDaEntidade,
+  lerEntidade,
   lerEstado,
   lerTudo,
 } from "../bd.ts";
@@ -39,6 +43,16 @@ import {
   validarDadosContacto,
   type Contacto,
 } from "../contactos.ts";
+import {
+  criarLigacao,
+  ESTADOS_ENVIO,
+  listarEnvios,
+  mudarEstadoEnvio,
+  obterEnvio,
+  obterLigacao,
+  PADRAO_ID_ENVIO,
+  type EstadoEnvio,
+} from "../envios.ts";
 import { extensaoDoTipo, guardarFoto, lerFotoEnviada, type EnvFotos } from "../fotos.ts";
 import {
   ESTADOS_RELATO,
@@ -147,7 +161,9 @@ async function gravacao(
   const lido = lerPedidoGravacao(corpo);
   if (typeof lido === "string") return erro(400, "pedido", { motivo: lido });
   if (!podeVer(eu, lido.entidade)) return erro(403, "ambito");
-  if (lido.tipo === "restauro" && eu.perfil !== "admin") return erro(403, "perfil");
+  // Restaurar uma versão e acrescentar igrejas ou capelas: só o Arciprestado.
+  if ((lido.tipo === "restauro" || lido.tipo === "novo-local") && eu.perfil !== "admin")
+    return erro(403, "perfil");
   if (env.LIMITE_PAINEL && !(await env.LIMITE_PAINEL.limit({ key: eu.id })).success)
     return erro(429, "limite");
 
@@ -372,6 +388,74 @@ async function relatos(
   return erro(405, "metodo");
 }
 
+const eEstadoEnvio = (v: unknown): v is EstadoEnvio =>
+  typeof v === "string" && (ESTADOS_ENVIO as readonly string[]).includes(v);
+
+/**
+ * Atualizações enviadas pelas paróquias (só administradores). Têm o nome e o telefone de quem
+ * preencheu. Mudar o estado não mexe nos dados: aplicar é feito com as gravações normais.
+ */
+async function envios(
+  pedido: Request,
+  bd: D1Database,
+  eu: Contacto,
+  caminho: string,
+  env: EnvPainel,
+  agora: Date,
+): Promise<Response> {
+  if (eu.perfil !== "admin") return erro(403, "perfil");
+  if (caminho === "/api/envios" && pedido.method === "GET") {
+    const params = new URL(pedido.url).searchParams;
+    const estado = params.get("estado");
+    const entidade = params.get("entidade");
+    if (estado !== null && estado !== "todos" && !eEstadoEnvio(estado)) return erro(400, "estado");
+    if (entidade !== null && !PADRAO_ID.test(entidade)) return erro(400, "entidade");
+    return json(
+      await listarEnvios(bd, {
+        ...(eEstadoEnvio(estado) && { estado }),
+        ...(entidade !== null && { entidade }),
+      }),
+    );
+  }
+  const m = /^\/api\/envios\/([^/]+)$/.exec(caminho);
+  if (!m) return erro(404, "rota");
+  const id = m[1] ?? "";
+  if (!PADRAO_ID_ENVIO.test(id)) return erro(400, "id");
+  const envio = await obterEnvio(bd, id);
+  if (!envio) return erro(404, "envio");
+  if (pedido.method === "GET") return json(envio);
+  if (pedido.method !== "PATCH") return erro(405, "metodo");
+  let corpo: unknown;
+  try {
+    corpo = await lerCorpo(pedido);
+  } catch {
+    return erro(400, "corpo");
+  }
+  const estado = (corpo as { estado?: unknown } | null)?.estado;
+  if (
+    typeof corpo !== "object" ||
+    corpo === null ||
+    Object.keys(corpo).some((k) => k !== "estado") ||
+    !eEstadoEnvio(estado)
+  )
+    return erro(400, "estado");
+  if (env.LIMITE_PAINEL && !(await env.LIMITE_PAINEL.limit({ key: eu.id })).success)
+    return erro(429, "limite");
+  if (
+    envio.estado !== estado &&
+    !(await mudarEstadoEnvio(bd, {
+      id,
+      de: envio.estado,
+      para: estado,
+      entidade: envio.entidade.id,
+      quem: eu.id,
+      agora,
+    }))
+  )
+    return erro(409, "conflito");
+  return json(await obterEnvio(bd, id));
+}
+
 export async function tratarApiPainel(
   pedido: Request,
   env: EnvPainel,
@@ -444,6 +528,19 @@ export async function tratarApiPainel(
     });
   }
 
+  const mLigacao = /^\/api\/entidades\/([^/]+)\/ligacao$/.exec(caminho);
+  if (mLigacao) {
+    const id = mLigacao[1] ?? "";
+    if (!PADRAO_ID.test(id)) return erro(400, "id");
+    if (eu.perfil !== "admin") return erro(403, "perfil");
+    if (!(await lerEntidade(bd, id))) return erro(404, "entidade");
+    if (metodo === "GET") return json({ ligacao: await obterLigacao(bd, id) });
+    if (metodo !== "POST") return erro(405, "metodo");
+    if (env.LIMITE_PAINEL && !(await env.LIMITE_PAINEL.limit({ key: eu.id })).success)
+      return erro(429, "limite");
+    return json({ ligacao: await criarLigacao(bd, id, eu.id, agora) }, 201);
+  }
+
   if (mFotos && metodo === "POST") {
     const id = mFotos[1] ?? "";
     if (!PADRAO_ID.test(id)) return erro(400, "id");
@@ -473,6 +570,9 @@ export async function tratarApiPainel(
     }
     return gravacao(bd, eu, corpo, env, agora);
   }
+
+  if (caminho === "/api/envios" || caminho.startsWith("/api/envios/"))
+    return envios(pedido, bd, eu, caminho, env, agora);
 
   if (caminho === "/api/relatos" || caminho.startsWith("/api/relatos/"))
     return relatos(pedido, bd, eu, caminho, env, agora);

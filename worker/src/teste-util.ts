@@ -1,5 +1,6 @@
 /** Utilitários só para testes do Worker: Google falso (ID tokens) e contactos com sessão. */
 import MIGRACAO from "../migracoes/0001_inicial.sql?raw";
+import MIGRACAO_2 from "../migracoes/0002_atualizacao_guiada.sql?raw";
 import { gravar } from "./bd.ts";
 import { gravarContacto, type Contacto } from "./contactos.ts";
 import type { ObterChaves } from "./google.ts";
@@ -9,7 +10,7 @@ import { D1Memoria } from "./teste-d1.ts";
 export { D1Memoria };
 
 export function novaBase(): D1Memoria {
-  return new D1Memoria([MIGRACAO]);
+  return new D1Memoria([MIGRACAO, MIGRACAO_2]);
 }
 
 const texto = (s: string) => base64Url(new TextEncoder().encode(s));

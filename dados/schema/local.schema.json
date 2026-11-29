@@ -116,6 +116,71 @@
         "null"
       ]
     },
+    "abertura": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Quando a igreja está aberta fora das missas (visitas, oração, adoração ao Santíssimo). periodos vazio: só abre para as missas. Ausente ou null: desconhecido.",
+      "additionalProperties": false,
+      "required": [
+        "periodos"
+      ],
+      "properties": {
+        "periodos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "dias",
+              "de",
+              "ate"
+            ],
+            "properties": {
+              "dias": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "seg",
+                    "ter",
+                    "qua",
+                    "qui",
+                    "sex",
+                    "sab",
+                    "dom"
+                  ]
+                }
+              },
+              "de": {
+                "$ref": "#/$defs/hora"
+              },
+              "ate": {
+                "$ref": "#/$defs/hora"
+              }
+            }
+          }
+        },
+        "motivos": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "visitas",
+              "oracao",
+              "adoracao"
+            ]
+          }
+        },
+        "nota": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      }
+    },
     "foto": {
       "type": [
         "object",

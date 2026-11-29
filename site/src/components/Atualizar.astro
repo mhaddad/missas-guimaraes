@@ -1,0 +1,79 @@
+---
+/**
+ * Atualização guiada (ADR-006): a paróquia revê, um passo de cada vez, os contactos, as igrejas e
+ * capelas, as moradas, os horários das missas e quando a igreja está aberta, e envia para o
+ * Arciprestado aprovar. Sem login e só em pt-PT; nunca vai para a cache nem para os motores de
+ * busca. O formulário é todo desenhado pelo script (`scripts/atualizar.ts`); sem JavaScript,
+ * a página explica como contactar o Arciprestado.
+ */
+import "../styles/global.css";
+import "../styles/atualizar.css";
+import { paraAtualizar, type DadosAtualizar } from "../lib/atualizar.ts";
+
+const dados = Astro.locals.atualizar;
+const invalido = !dados || dados.invalido;
+const pagina: DadosAtualizar = {
+  paroquias: dados && !invalido ? paraAtualizar(dados.entidades, dados.locais) : [],
+  codigo: dados?.codigo ?? null,
+  siteKey: import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || null,
+};
+if (invalido) Astro.response.status = 404;
+---
+
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Atualização da paróquia — Arciprestado de Guimarães e Vizela</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="atualizacao">
+    <header class="topo">
+      <div class="topo-dentro">
+        <img src="/marca/selo-compacto.svg" alt="" width="44" height="42" class="selo" />
+        <div class="marca">
+          <strong>Arciprestado de Guimarães e Vizela</strong>
+          <span>Atualização dos dados da paróquia</span>
+        </div>
+      </div>
+    </header>
+    <main>
+      {invalido ? (
+        <div>
+          <h1>Este link já não funciona</h1>
+          <p>
+            Pode ter sido substituído por um novo. Peça o link atualizado ao Arciprestado ou use a
+            página geral e escolha a sua paróquia.
+          </p>
+          <p>
+            <a class="btn btn-pri" href="/atualizar/">
+              Escolher a minha paróquia
+            </a>
+          </p>
+        </div>
+      ) : (
+        <>
+          <div id="app" aria-live="polite">
+            <noscript>
+              <p>
+                Esta página precisa de JavaScript. Se não conseguir usá-la, contacte o Arciprestado.
+              </p>
+            </noscript>
+          </div>
+          <script
+            type="application/json"
+            id="dados-atualizar"
+            set:html={JSON.stringify(pagina).replace(/</g, "\\u003c")}
+          />
+        </>
+      )}
+    </main>
+    {!invalido && <script>
+      import "../scripts/atualizar.ts";
+    </script>}
+  </body>
+</html>
