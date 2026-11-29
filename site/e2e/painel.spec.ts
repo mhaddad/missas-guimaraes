@@ -820,6 +820,64 @@ test("imagem de capa: escolher, enviar para o R2, ver no site e retirar", async 
   await expect(capa.getByText("Ainda sem imagem de capa.")).toBeVisible();
 });
 
+test("imagens de capa: cada igreja ou capela tem a sua", async ({ page }) => {
+  const pedidos = await simular(page, "admin");
+  const foto = { url: `/fotos/${"a".repeat(64)}.webp`, credito: "Paróquia de Nespereira" };
+  const capela = {
+    ...local,
+    id: "nespereira-capela-de-sao-roque",
+    tipo: "capela",
+    nome: "Capela de São Roque",
+    publicar: false,
+  };
+  await page.route("**/api/entidades/nespereira", (rota) =>
+    rota.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        entidade: { ...entidades[0], locais: ["nespereira", capela.id] },
+        versao: 1,
+        locais: [
+          { local: { ...local, foto }, versao: 4 },
+          { local: capela, versao: 2 },
+        ],
+      }),
+    }),
+  );
+  await page.goto("/admin/paroquia/nespereira/");
+  const capas = page.getByRole("region", { name: "Imagens de capa" });
+  await expect(capas.getByText("1 de 2")).toBeVisible();
+  await expect(capas.getByText("Fotografia: Paróquia de Nespereira")).toBeVisible();
+  await expect(capas.getByText("Sem imagem: o site mostra uma provisória.")).toBeVisible();
+  await expect(capas.getByText("Não publicado")).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+
+  // A capela: escolher a sua imagem (a janela diz de que local é).
+  await capas
+    .getByRole("button", { name: "Escolher a imagem de capa: Capela de São Roque" })
+    .click();
+  const escolher = page.getByRole("dialog", { name: "Escolher a imagem de capa" });
+  await expect(escolher.getByText("Capela de São Roque", { exact: true })).toBeVisible();
+  await escolher.getByRole("button", { name: "Cancelar" }).click();
+
+  // A igreja: retirar só a dela.
+  await expect(
+    capas.getByRole("button", { name: "Retirar a imagem de capa: Capela de São Roque" }),
+  ).toHaveCount(0);
+  await capas
+    .getByRole("button", { name: "Retirar a imagem de capa: Igreja de Santa Eulália" })
+    .click();
+  const retirar = page.getByRole("dialog", { name: "Retirar a imagem de capa" });
+  await expect(retirar.getByText("Igreja de Santa Eulália", { exact: true })).toBeVisible();
+  await expect(retirar.getByText("🖼️ Imagem de capa retirada")).toBeVisible();
+  await retirar.getByRole("button", { name: "Retirar" }).click();
+  await expect(page.getByText("Gravado. Já está no site.")).toBeVisible();
+  const gravacao = pedidos.find((p) => p.url === "/api/gravacoes" && p.metodo === "POST");
+  const corpo = gravacao?.corpo as { locais: Record<string, { versao: number; dados: object }> };
+  expect(Object.keys(corpo.locais)).toEqual(["nespereira"]);
+  expect(corpo.locais.nespereira?.versao).toBe(4);
+  expect(corpo.locais.nespereira?.dados).not.toHaveProperty("foto");
+});
+
 // Os dois mexem nos mesmos relatos do D1 local: um a seguir ao outro.
 test.describe.serial("relatos do público", () => {
   test("relatos do público: aviso na visão geral, lista, resolver e reabrir", async ({
