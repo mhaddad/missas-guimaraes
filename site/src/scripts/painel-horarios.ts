@@ -1,7 +1,7 @@
 /**
  * E-1 — Página de uma paróquia no painel (§7.3): cabeçalho com *Está tudo certo* (P1), novo
  * horário e nova exceção; indicadores; horários habituais de cada local (editar e apagar, P2);
- * exceções próximas (P3); imagem de capa; dias santos (P4); locais; histórico (E-6) com *Restaurar esta versão*
+ * exceções próximas (P3); imagem de capa de cada local; dias santos (P4); locais; histórico (E-6) com *Restaurar esta versão*
  * para administradores (§8.8). A entidade vem da página (`data-entidade`), já autorizada.
  */
 import { alertasDeAnomalia, resumirPedido, type ParLocal } from "@missas/dados/resumo";
@@ -205,7 +205,7 @@ async function editarDiasSantos(
   );
 }
 
-/** Imagem de capa: escolher, trocar ou retirar (na igreja principal). */
+/** Imagem de capa de um local: escolher, trocar ou retirar. */
 async function editarCapa(
   estado: EstadoEntidade,
   indiceLocal: number,
@@ -844,66 +844,143 @@ function cartaoExcecoes(estado: EstadoEntidade, hoje: string): HTMLElement {
   );
 }
 
-/** A imagem do topo da página pública: a da igreja principal (o primeiro local publicado). */
+/** A imagem de um local, ou o lugar vazio da imagem provisória (proporção 16:9). */
+function previaCapa(local: Local, grande: boolean): HTMLElement {
+  const foto = local.foto ?? null;
+  if (foto)
+    return h("img", {
+      src: foto.url,
+      alt: foto.alt ?? local.nome,
+      class: "aspect-[16/9] w-full rounded-cartao bg-slate-100 object-cover",
+      loading: "lazy",
+    });
+  return h(
+    "div",
+    {
+      class:
+        "flex aspect-[16/9] w-full flex-col items-center justify-center gap-1 rounded-cartao border border-dashed border-slate-300 bg-superficie px-2 text-center text-texto-secundario",
+      ...(!grande && { "aria-hidden": "true" }),
+    },
+    icone("image", grande ? "size-8" : "size-6"),
+    grande && h("span", {}, "Ainda sem imagem de capa."),
+    grande && h("span", { class: "text-sm" }, "O site mostra uma imagem provisória."),
+  );
+}
+
+/**
+ * Imagens de capa: cada igreja ou capela tem a sua (campo `foto` do local), por cima dos seus
+ * horários na página da paróquia. Com um só local, a imagem em grande; com vários, uma linha
+ * por local.
+ */
 function cartaoCapa(estado: EstadoEntidade): HTMLElement {
-  const indice = Math.max(
-    0,
-    estado.locais.findIndex(({ local }) => local.publicar),
-  );
-  const local = estado.locais[indice]?.local;
-  const foto = local?.foto ?? null;
-  const alterar = h(
-    "button",
-    { type: "button", class: foto ? "botao-secundario" : "botao-primario" },
-    icone(foto ? "image" : "add_photo_alternate"),
-    foto ? "Alterar imagem" : "Escolher imagem",
-  );
-  alterar.addEventListener("click", () => void editarCapa(estado, indice, false, alterar));
-  const retirar =
-    foto &&
-    botaoIcone(
-      "hide_image",
-      "Retirar a imagem de capa",
-      (b) => void editarCapa(estado, indice, true, b),
-      true,
+  if (estado.locais.length === 1) {
+    const local = estado.locais[0]?.local as Local;
+    const foto = local.foto ?? null;
+    const alterar = h(
+      "button",
+      { type: "button", class: foto ? "botao-secundario" : "botao-primario" },
+      icone(foto ? "image" : "add_photo_alternate"),
+      foto ? "Alterar imagem" : "Escolher imagem",
     );
-  return cartao("Imagem de capa", [
-    h(
-      "div",
-      { class: "grid gap-3 px-4 py-4 md:px-5" },
-      foto
-        ? h(
-            "figure",
-            { class: "grid gap-1" },
-            h("img", {
-              src: foto.url,
-              alt: foto.alt ?? local?.nome ?? "",
-              class: "aspect-[16/9] w-full rounded-cartao bg-slate-100 object-cover",
-              loading: "lazy",
-            }),
-            foto.credito &&
+    alterar.addEventListener("click", () => void editarCapa(estado, 0, false, alterar));
+    return cartao("Imagem de capa", [
+      h(
+        "div",
+        { class: "grid gap-3 px-4 py-4 md:px-5" },
+        foto
+          ? h(
+              "figure",
+              { class: "grid gap-1" },
+              previaCapa(local, true),
+              foto.credito &&
+                h(
+                  "figcaption",
+                  { class: "text-sm text-texto-secundario" },
+                  `Fotografia: ${foto.credito}`,
+                ),
+            )
+          : previaCapa(local, true),
+        h(
+          "div",
+          { class: "flex items-center gap-2" },
+          alterar,
+          foto &&
+            botaoIcone(
+              "hide_image",
+              "Retirar a imagem de capa",
+              (b) => void editarCapa(estado, 0, true, b),
+              true,
+            ),
+        ),
+      ),
+    ]);
+  }
+  const comImagem = estado.locais.filter(({ local }) => local.foto).length;
+  return cartao(
+    "Imagens de capa",
+    [
+      h(
+        "p",
+        { class: "px-4 pt-3 text-sm text-texto-secundario md:px-5" },
+        "Cada igreja ou capela tem a sua imagem na página da paróquia, por cima dos horários. Quando se partilha a página, aparece a primeira que tiver imagem.",
+      ),
+      h(
+        "ul",
+        { class: "divide-y divide-borda" },
+        ...estado.locais.map(({ local }, indice) => {
+          const foto = local.foto ?? null;
+          return h(
+            "li",
+            { class: "grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 px-4 py-3 md:px-5" },
+            previaCapa(local, false),
+            h(
+              "div",
+              { class: "grid min-w-0 justify-items-start gap-1" },
+              h("p", { class: "font-semibold wrap-anywhere" }, local.nome),
               h(
-                "figcaption",
-                { class: "text-sm text-texto-secundario" },
-                `Fotografia: ${foto.credito}`,
+                "p",
+                { class: "text-sm text-texto-secundario wrap-anywhere" },
+                foto
+                  ? foto.credito
+                    ? `Fotografia: ${foto.credito}`
+                    : "Com imagem."
+                  : "Sem imagem: o site mostra uma provisória.",
               ),
-          )
-        : h(
-            "div",
-            {
-              class:
-                "flex aspect-[16/9] w-full flex-col items-center justify-center gap-1 rounded-cartao border border-dashed border-slate-300 bg-superficie px-4 text-center text-texto-secundario",
-            },
-            icone("image", "size-8"),
-            h("span", {}, "Ainda sem imagem de capa."),
-            h("span", { class: "text-sm" }, "O site mostra uma imagem provisória."),
-          ),
-      h("div", { class: "flex items-center gap-2" }, alterar, retirar),
-      estado.locais.length > 1 &&
-        local &&
-        h("p", { class: "text-sm text-texto-secundario" }, `Fotografia de: ${local.nome}.`),
-    ),
-  ]);
+              !local.publicar &&
+                h(
+                  "span",
+                  { class: "etiqueta bg-slate-100 text-xs text-texto-secundario" },
+                  "Não publicado",
+                ),
+              h(
+                "div",
+                { class: "flex items-center gap-1" },
+                botaoIcone(
+                  foto ? "image" : "add_photo_alternate",
+                  `${foto ? "Alterar" : "Escolher"} a imagem de capa: ${local.nome}`,
+                  (b) => void editarCapa(estado, indice, false, b),
+                ),
+                foto &&
+                  botaoIcone(
+                    "hide_image",
+                    `Retirar a imagem de capa: ${local.nome}`,
+                    (b) => void editarCapa(estado, indice, true, b),
+                    true,
+                  ),
+              ),
+            ),
+          );
+        }),
+      ),
+    ],
+    {
+      extra: h(
+        "span",
+        { class: "text-sm text-texto-secundario" },
+        `${comImagem} de ${estado.locais.length}`,
+      ),
+    },
+  );
 }
 
 function cartaoDiasSantos(estado: EstadoEntidade): HTMLElement {

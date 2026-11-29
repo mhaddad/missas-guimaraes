@@ -1,5 +1,6 @@
 /**
- * Imagem de capa da paróquia (a fotografia da igreja principal no topo da página pública).
+ * Imagem de capa de uma igreja ou capela (campo `foto` do local): na página pública da paróquia,
+ * cada local mostra a sua por cima dos horários.
  *
  * A fotografia escolhida é reduzida no navegador (no máximo 1600 × 1200, WebP ou JPEG; o que
  * também tira os metadados, como a localização GPS) e enviada logo para o R2
@@ -69,7 +70,7 @@ function textoDoErroEnvio(e: unknown): string {
   return "Não foi possível enviar a fotografia. Tente novamente.";
 }
 
-/** Escolher ou trocar a imagem de capa (e editar a descrição e o crédito). */
+/** Escolher ou trocar a imagem de capa de um local (e editar a descrição e o crédito). */
 export function abrirCapa(opcoes: {
   dialogo: HTMLDialogElement;
   entidade: string;
@@ -158,9 +159,14 @@ export function abrirCapa(opcoes: {
     titulo: atual ? "Alterar a imagem de capa" : "Escolher a imagem de capa",
     textoGravar: "Gravar",
     cabecalho: h(
-      "p",
-      { class: "text-texto-secundario" },
-      "Aparece no topo da página da paróquia no site. Prefira uma fotografia na horizontal, com a igreja bem visível.",
+      "div",
+      { class: "grid gap-1" },
+      h("p", { class: "font-semibold wrap-anywhere" }, local.nome),
+      h(
+        "p",
+        { class: "text-texto-secundario" },
+        "Aparece na página da paróquia no site, por cima dos horários desta igreja. Prefira uma fotografia na horizontal, com a igreja bem visível.",
+      ),
     ),
     campos: [
       previa,
@@ -195,7 +201,7 @@ export function abrirCapa(opcoes: {
   });
 }
 
-/** Retirar a imagem de capa (a página volta a mostrar a imagem provisória). */
+/** Retirar a imagem de capa de um local (a página volta a mostrar a imagem provisória). */
 export function abrirRetirarCapa(opcoes: {
   dialogo: HTMLDialogElement;
   escolhido: LocalComSha;
@@ -207,9 +213,14 @@ export function abrirRetirarCapa(opcoes: {
     titulo: "Retirar a imagem de capa",
     textoGravar: "Retirar",
     cabecalho: h(
-      "p",
-      { class: "text-texto-secundario" },
-      "A página da paróquia volta a mostrar a imagem provisória, com o nome da igreja.",
+      "div",
+      { class: "grid gap-1" },
+      h("p", { class: "font-semibold wrap-anywhere" }, escolhido.local.nome),
+      h(
+        "p",
+        { class: "text-texto-secundario" },
+        "Na página da paróquia, esta igreja volta a mostrar a imagem provisória, com o seu nome.",
+      ),
     ),
     campos: [],
     calcular: () => ({ escolhido, depois: semFoto as Local }),
