@@ -195,6 +195,24 @@ describe("alteracao", () => {
     });
   });
 
+  it("grava o horário de abertura fora das missas, com o resumo próprio", () => {
+    const abertura = {
+      periodos: [{ dias: ["seg", "ter"], de: "09:00", ate: "12:00" }],
+      motivos: ["visitas", "oracao"],
+      nota: "A chave está na casa ao lado",
+    } as NonNullable<Local["abertura"]>;
+    const r = pronto(prepararGravacao(alteracao("igreja-a", (l) => ({ ...l, abertura })), estado(), OPCOES));
+    expect(r.locais.get("igreja-a")?.abertura).toEqual(abertura);
+    expect(r.resumo).toEqual([{ local: "igreja-a", linhas: ["🚪 Horário de abertura indicado"] }]);
+  });
+
+  it("recusa um período de abertura que fecha antes de abrir", () => {
+    const abertura = { periodos: [{ dias: ["seg"], de: "12:00", ate: "09:00" }] } as NonNullable<Local["abertura"]>;
+    expect(
+      prepararGravacao(alteracao("igreja-a", (l) => ({ ...l, abertura })), estado(), OPCOES),
+    ).toMatchObject({ estado: "ERRO", motivo: "os dados não passam a validação" });
+  });
+
   it("retira a imagem de capa", () => {
     const url = `/fotos/${"c".repeat(64)}.jpg`;
     const comFoto = local("igreja-a", "exemplo", { foto: { url } });

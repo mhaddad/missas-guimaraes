@@ -17,7 +17,14 @@ async function vigiarCsp(page: Page): Promise<() => Promise<string[]>> {
 
 test("as páginas públicas trazem os cabeçalhos e correm sem violar a CSP", async ({ page }) => {
   const violacoes = await vigiarCsp(page);
-  for (const caminho of ["/", "/paroquias/", "/paroquia/nespereira/", "/en/"]) {
+  for (const caminho of [
+    "/",
+    "/paroquias/",
+    "/paroquia/nespereira/",
+    "/en/",
+    "/atualizar/",
+    "/atualizar/abcdefghijkmnpqr/",
+  ]) {
     const resposta = await page.goto(caminho);
     const cabecalhos = resposta?.headers() ?? {};
     expect(cabecalhos["content-security-policy"]).toContain("frame-ancestors 'none'");

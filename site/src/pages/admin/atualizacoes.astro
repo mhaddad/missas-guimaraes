@@ -1,0 +1,50 @@
+---
+/**
+ * Atualizações enviadas pelas paróquias (só administradores): o que chegou pela atualização
+ * guiada (`/atualizar/`), por estado. Cada uma abre na página da paróquia, onde se aplica com as
+ * gravações normais. Os dados vêm de `/api/envios` (`scripts/painel-atualizacoes.ts`).
+ */
+import Painel from "../../layouts/Painel.astro";
+---
+
+<Painel titulo="Atualizações das paróquias" ativo="visao">
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold md:text-3xl">Atualizações das paróquias</h1>
+    <p class="mt-1 max-w-3xl text-texto-secundario">
+      O que as paróquias enviaram pelo link de atualização. Abra cada uma na página da paróquia,
+      aplique o que estiver certo e marque-a como tratada. Nada muda no site até ser aplicado.
+    </p>
+  </div>
+
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div
+      role="group"
+      aria-label="Estado"
+      class="segmentos grid w-full grid-cols-2 sm:flex sm:w-auto"
+    >
+      <button type="button" class="segmento" data-estado="pendente" aria-pressed="true">
+        Por rever
+      </button>
+      <button type="button" class="segmento" data-estado="tratado" aria-pressed="false">
+        Tratadas
+      </button>
+      <button type="button" class="segmento" data-estado="descartado" aria-pressed="false">
+        Descartadas
+      </button>
+      <button type="button" class="segmento" data-estado="todos" aria-pressed="false">
+        Todas
+      </button>
+    </div>
+    <p id="contagem-envios" class="text-sm text-texto-secundario" aria-live="polite"></p>
+  </div>
+
+  <section class="cartao" aria-label="Atualizações">
+    <ul id="lista-envios" class="divide-y divide-borda" aria-busy="true">
+      <li class="px-4 py-5 text-texto-secundario md:px-5">A carregar…</li>
+    </ul>
+  </section>
+</Painel>
+
+<script>
+  import "../../scripts/painel-atualizacoes.ts";
+</script>

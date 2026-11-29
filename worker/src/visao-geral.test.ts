@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Entidade, Local } from "@missas/horarios";
-import MIGRACAO from "../migracoes/0001_inicial.sql?raw";
 import { gravar, type Gravacao } from "./bd.ts";
-import { D1Memoria } from "./teste-d1.ts";
+import { novaBase } from "./teste-util.ts";
 import { estadoDasParoquias, visaoGeral } from "./visao-geral.ts";
 
 const local = (id: string, entidade: string, extra: Partial<Local> = {}): Local =>
@@ -57,7 +56,7 @@ const alterar = (l: Local, versaoAnterior: number, quando: Date, extra: Partial<
   );
 
 beforeEach(async () => {
-  bd = new D1Memoria([MIGRACAO]).comoD1();
+  bd = novaBase().comoD1();
   await bd
     .prepare(
       "INSERT INTO contactos (id, nome, email, funcao, perfil, estado, consentimento, criado_em, atualizado_em) VALUES ('c_0001', 'Rita Teste', 'rita@exemplo.pt', 'secretaria', 'entidade', 'ativo', '{}', '2026-01-01', '2026-01-01')",

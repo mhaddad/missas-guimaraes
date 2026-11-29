@@ -63,6 +63,33 @@ const nomes = new Map(visao.paroquias.map((p) => [p.id, p.nome]));
     </div>
   </div>
 
+  {visao.enviosPendentes > 0 ? (
+    <a
+      href="/admin/atualizacoes/"
+      class="cartao mb-6 flex items-center gap-3 border-azul-texto/40 bg-azul-fundo p-4 hover:border-azul-texto"
+    >
+      <Icone nome="inbox" class="size-6 text-azul-texto" />
+      <span class="min-w-0 flex-1">
+        <span class="block font-semibold">
+          {visao.enviosPendentes === 1
+            ? "1 atualização enviada por uma paróquia para rever"
+            : `${visao.enviosPendentes} atualizações enviadas pelas paróquias para rever`}
+        </span>
+        <span class="block text-sm text-texto-secundario">
+          Enviadas pelo link de atualização. Nada muda no site até as aplicar.
+        </span>
+      </span>
+      <Icone nome="chevron_right" class="size-5 text-texto-secundario" />
+    </a>
+  ) : (
+    <p class="mb-6 text-sm text-texto-secundario">
+      Nenhuma atualização das paróquias por rever.{" "}
+      <a class="ligacao" href="/admin/atualizacoes/?estado=todos">
+        Ver as anteriores
+      </a>
+    </p>
+  )}
+
   {visao.relatosAbertos > 0 && (
     <a
       href="/admin/relatos/"

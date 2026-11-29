@@ -54,7 +54,7 @@ export function lerCorpo(
   return { local: local ?? null, mensagem: limpa, idioma: idioma as Relato["idioma"], token };
 }
 
-async function verificarTurnstile(
+export async function verificarTurnstile(
   segredo: string,
   token: string,
   ip: string | null,

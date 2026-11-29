@@ -22,7 +22,18 @@ import { ACOES, formatarData, formatarDataHora, haQuanto } from "../lib/painel.t
 import { selo } from "../lib/portal.ts";
 import { classeSelo, textoSelo } from "../lib/selo.ts";
 import { contactosDe } from "@missas/dados/contactos";
+import type {
+  AberturaEnviada,
+  HorariosEnviados,
+  LocalEnviado,
+  MoradaEnviada,
+} from "@missas/dados/envio";
+import { descreverPeriodo, ordenarPeriodos } from "../lib/abertura.ts";
+import { planoHorarios, regraDaMissaNova } from "../lib/envios.ts";
+import { abrirAbertura } from "./painel-abertura.ts";
 import { abrirCapa, abrirRetirarCapa } from "./painel-capa.ts";
+import { cartaoEnvio, type AcoesEnvio, type EnvioPainel } from "./painel-envios.ts";
+import { abrirNovoLocal, type PropostaLocal } from "./painel-novo-local.ts";
 import { abrirContactos } from "./painel-contactos-publicos.ts";
 import { abrirMorada } from "./painel-morada.ts";
 import { linhaRelato, type RelatoPainel } from "./painel-relatos-comum.ts";
@@ -598,6 +609,7 @@ function cartaoHorarios(estado: EstadoEntidade, indiceLocal: number, hoje: strin
             ),
           )
         : vazio("Ainda não há horários registados."),
+      blocoAbertura(estado, local),
     ],
     {
       extra: verNoSite,
@@ -607,6 +619,149 @@ function cartaoHorarios(estado: EstadoEntidade, indiceLocal: number, hoje: strin
       ),
     },
   );
+}
+
+/** Quando a igreja está aberta fora das missas (campo `abertura`), com o botão de editar. */
+function blocoAbertura(estado: EstadoEntidade, local: Local): HTMLElement {
+  const a = local.abertura;
+  const linhas = !a
+    ? [h("p", { class: "text-texto-secundario" }, "Não indicado.")]
+    : a.periodos.length === 0
+      ? [h("p", {}, "Só abre para as missas.")]
+      : [
+          h(
+            "ul",
+            { class: "grid gap-0.5" },
+            ...ordenarPeriodos(a.periodos).map((p) => h("li", {}, descreverPeriodo(p, "pt-PT"))),
+          ),
+          a.motivos?.length
+            ? h(
+                "p",
+                { class: "text-sm text-texto-secundario" },
+                `Para: ${a.motivos.map((m) => ({ visitas: "visitas", oracao: "oração pessoal", adoracao: "adoração ao Santíssimo" })[m]).join(", ")}`,
+              )
+            : null,
+        ];
+  return h(
+    "div",
+    { class: "flex items-start gap-3 border-t border-borda px-4 py-3 md:px-5" },
+    icone("door_open", "mt-0.5 size-5 text-texto-secundario"),
+    h(
+      "div",
+      { class: "grid min-w-0 flex-1 gap-1" },
+      h("p", { class: "font-semibold" }, "Aberta fora das missas"),
+      ...linhas,
+      a?.nota ? h("p", { class: "text-sm text-texto-secundario wrap-anywhere" }, a.nota) : null,
+    ),
+    botaoIcone(
+      "edit",
+      `Editar quando está aberta fora das missas: ${local.nome}`,
+      (b) => void editarAbertura(estado, local.id, b),
+    ),
+  );
+}
+
+/** Link de atualização da paróquia (só administradores): criar, copiar, enviar e trocar. */
+function cartaoLigacao(
+  estado: EstadoEntidade,
+  ligacao: { codigo: string; criado_em: string } | null,
+): HTMLElement {
+  const corpo = h("div", { class: "grid gap-3 px-4 py-4 md:px-5" });
+  const desenhar = (l: { codigo: string; criado_em: string } | null) => {
+    const explicar = h(
+      "p",
+      { class: "text-texto-secundario" },
+      "Envie este link à paróquia, por exemplo pelo WhatsApp. Quem o abre revê os dados passo a passo, sem entrar no painel. O que enviar aparece aqui para aprovar.",
+    );
+    const gerar = (texto: string, aviso: boolean) => {
+      const b = h(
+        "button",
+        {
+          type: "button",
+          class: `${aviso ? "botao-secundario" : "botao-primario"} botao-compacto justify-self-start`,
+        },
+        icone(aviso ? "refresh" : "link", "size-4"),
+        texto,
+      );
+      b.addEventListener("click", async () => {
+        if (
+          aviso &&
+          !(await perguntar(
+            "Gerar outro link?",
+            [h("p", {}, "O link atual deixa de funcionar. Terá de enviar o novo à paróquia.")],
+            "Gerar outro link",
+          ))
+        )
+          return;
+        b.disabled = true;
+        try {
+          const r = await api<{ ligacao: { codigo: string; criado_em: string } }>(
+            `/api/entidades/${encodeURIComponent(estado.entidade.id)}/ligacao`,
+            { method: "POST", body: "{}" },
+          );
+          desenhar(r.ligacao);
+          notificar("Link pronto.", "ok");
+        } catch (e) {
+          notificar(textoDoErro(e), "erro");
+          b.disabled = false;
+        }
+      });
+      return b;
+    };
+    if (!l) {
+      corpo.replaceChildren(explicar, gerar("Criar link", false));
+      return;
+    }
+    const url = `${location.origin}/atualizar/${l.codigo}/`;
+    const mensagem = `Olá! Pedimos que reveja os dados da ${estado.entidade.nome} nos Horários de Missas e Celebrações do Arciprestado de Guimarães e Vizela. Demora cerca de 5 minutos: ${url}`;
+    const campoUrl = h("input", {
+      type: "text",
+      class: "campo",
+      readonly: true,
+      value: url,
+      "aria-label": "Link de atualização",
+    });
+    campoUrl.addEventListener("focus", () => campoUrl.select());
+    const copiar = h(
+      "button",
+      { type: "button", class: "botao-secundario botao-compacto" },
+      icone("content_copy", "size-4"),
+      "Copiar",
+    );
+    copiar.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        notificar("Link copiado.", "ok");
+      } catch {
+        campoUrl.select();
+      }
+    });
+    const whatsapp = h(
+      "a",
+      {
+        class: "botao-primario botao-compacto",
+        href: `https://wa.me/?text=${encodeURIComponent(mensagem)}`,
+        target: "_blank",
+        rel: "noopener",
+      },
+      icone("chat", "size-4"),
+      "Enviar pelo WhatsApp",
+      h("span", { class: "sr-only" }, " (abre noutro separador)"),
+    );
+    corpo.replaceChildren(
+      explicar,
+      campoUrl,
+      h("div", { class: "flex flex-wrap gap-2" }, whatsapp, copiar),
+      h(
+        "p",
+        { class: "text-sm text-texto-secundario" },
+        `Criado em ${formatarDataHora(l.criado_em)}.`,
+      ),
+      gerar("Gerar outro link", true),
+    );
+  };
+  desenhar(ligacao);
+  return cartao("Link de atualização", [corpo]);
 }
 
 // --- Coluna lateral -------------------------------------------------------------------------------
@@ -859,18 +1014,164 @@ async function editarMorada(
   estado: EstadoEntidade,
   id: string,
   botao: HTMLButtonElement,
+  proposta?: MoradaEnviada,
 ): Promise<void> {
   const escolhido = estado.locais.find(({ local }) => local.id === id);
   if (!escolhido) return;
-  await gravarAlteracao(estado, await abrirMorada({ dialogo: dialogoEditor, escolhido }), botao);
+  await gravarAlteracao(
+    estado,
+    await abrirMorada({ dialogo: dialogoEditor, escolhido, ...(proposta && { proposta }) }),
+    botao,
+  );
+}
+
+/** Horário de abertura fora das missas de um local (pedido `alteracao`). */
+async function editarAbertura(
+  estado: EstadoEntidade,
+  id: string,
+  botao: HTMLButtonElement,
+  proposta?: AberturaEnviada,
+): Promise<void> {
+  const escolhido = estado.locais.find(({ local }) => local.id === id);
+  if (!escolhido) return;
+  await gravarAlteracao(
+    estado,
+    await abrirAbertura({ dialogo: dialogoEditor, escolhido, ...(proposta && { proposta }) }),
+    botao,
+  );
+}
+
+/** Acrescentar uma igreja ou capela (pedido `novo-local`, só administradores). */
+async function acrescentarLocal(
+  estado: EstadoEntidade,
+  botao: HTMLButtonElement,
+  proposta?: PropostaLocal,
+): Promise<void> {
+  const novo = await abrirNovoLocal({
+    dialogo: dialogoEditor,
+    entidade: estado.entidade.id,
+    existentes: estado.locais.map((l) => l.local),
+    ...(proposta && { proposta }),
+  });
+  if (!novo) return;
+  await enviarEAcompanhar(
+    {
+      tipo: "novo-local",
+      entidade: estado.entidade.id,
+      versaoEntidade: estado.versao,
+      local: novo.local,
+      resumo: novo.resumo,
+    },
+    botao,
+    "Nada mudou.",
+  );
+}
+
+/** Aplica os horários que a paróquia pediu (atualização guiada), depois de mostrar o resumo. */
+async function aplicarHorarios(
+  estado: EstadoEntidade,
+  id: string,
+  pedido: HorariosEnviados,
+  botao: HTMLButtonElement,
+): Promise<void> {
+  const escolhido = estado.locais.find(({ local }) => local.id === id);
+  if (!escolhido) return;
+  const { horarios, avisos } = planoHorarios(escolhido.local.horarios, pedido);
+  const depois: Local = { ...escolhido.local, horarios };
+  const pares = [{ antes: escolhido.local, depois }];
+  const conteudo = [
+    h("p", {}, "Vai ficar assim:"),
+    listaDoResumo(pares),
+    avisos.length > 0 &&
+      h(
+        "div",
+        { class: "rounded-cartao bg-aviso-fundo p-3 text-dourado-texto", role: "note" },
+        ...avisos.map((a) => h("p", {}, a)),
+      ),
+    h(
+      "p",
+      { class: "text-texto-secundario" },
+      "Pode acertar os detalhes (por exemplo, a época ou uma nota) a seguir, em cada horário.",
+    ),
+  ].filter((n): n is HTMLElement => n instanceof HTMLElement);
+  if (!(await perguntar("Aplicar os horários?", conteudo, "Aplicar e gravar"))) return;
+  await gravarAlteracao(
+    estado,
+    { local: escolhido, depois, confirmarAlertas: alertasDeAnomalia(pares).length > 0 },
+    botao,
+  );
+}
+
+/** Marca um envio como tratado ou descartado (não mexe nos dados). */
+async function mudarEstadoEnvio(
+  envio: EnvioPainel,
+  estado: "tratado" | "descartado",
+  botao: HTMLButtonElement,
+): Promise<void> {
+  if (
+    estado === "descartado" &&
+    !(await perguntar(
+      "Descartar esta atualização?",
+      [h("p", {}, "Fica guardada na lista de atualizações descartadas. Nada muda nos dados.")],
+      "Descartar",
+    ))
+  )
+    return;
+  botao.disabled = true;
+  try {
+    await api(`/api/envios/${encodeURIComponent(envio.id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ estado }),
+    });
+    notificar(estado === "tratado" ? "Marcada como tratada." : "Descartada.", "ok");
+    await mostrarEntidade(envio.entidade.id);
+  } catch (e) {
+    notificar(textoDoErro(e), "erro");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+function acoesEnvio(estado: EstadoEntidade): AcoesEnvio {
+  return {
+    contactos: (envio, b) => void editarContactos(estado, b, envio.dados.contactos ?? undefined),
+    morada: (local, proposta, b) => void editarMorada(estado, local.id, b, proposta),
+    horarios: (local, pedido, b) => void aplicarHorarios(estado, local.id, pedido, b),
+    abertura: (local, proposta, b) => void editarAbertura(estado, local.id, b, proposta),
+    novoLocal: (enviado: LocalEnviado, b) => {
+      const n = enviado.novo;
+      if (!n) return;
+      void acrescentarLocal(estado, b, {
+        tipo: n.tipo,
+        nome: n.nome,
+        localidade: enviado.morada?.localidade ?? n.localidade,
+        freguesia: enviado.morada?.freguesia ?? null,
+        morada: enviado.morada?.morada ?? null,
+        codigo_postal: enviado.morada?.codigo_postal ?? null,
+        nota_mapa: enviado.morada?.nota_mapa ?? null,
+        horarios: (enviado.horarios?.novos ?? []).map(regraDaMissaNova),
+      });
+    },
+    esconder: (local, b) => {
+      const escolhido = estado.locais.find((l) => l.local.id === local.id);
+      if (escolhido) void mudarPublicar(estado, escolhido, b);
+    },
+    confirmar: (b) => void confirmarTudo(estado, b),
+    estado: (envio, novo, b) => void mudarEstadoEnvio(envio, novo, b),
+  };
 }
 
 /** Contactos da entidade no site (pedido `contactos`). */
-async function editarContactos(estado: EstadoEntidade, botao: HTMLButtonElement): Promise<void> {
+async function editarContactos(
+  estado: EstadoEntidade,
+  botao: HTMLButtonElement,
+  propostos?: ReturnType<typeof contactosDe>,
+): Promise<void> {
   const mudanca = await abrirContactos({
     dialogo: dialogoEditor,
     entidade: estado.entidade.id,
     atuais: contactosDe(estado.entidade),
+    ...(propostos && { propostos }),
   });
   if (!mudanca) return;
   await enviarEAcompanhar(
@@ -960,7 +1261,12 @@ function cartaoLocais(estado: EstadoEntidade): HTMLElement {
         ),
       ),
     ],
-    { extra: h("span", { class: "text-sm text-texto-secundario" }, String(estado.locais.length)) },
+    {
+      extra: h("span", { class: "text-sm text-texto-secundario" }, String(estado.locais.length)),
+      rodape: admin
+        ? botaoAdicionar("Acrescentar igreja ou capela", (b) => void acrescentarLocal(estado, b))
+        : null,
+    },
   );
 }
 
@@ -1168,12 +1474,25 @@ async function mostrarEntidade(id: string): Promise<void> {
   conteudo.setAttribute("aria-busy", "true");
   const hoje = momentoEmLisboa(new Date()).data;
   try {
-    const [estado, relatos] = await Promise.all([
+    const [estado, relatos, envios, ligacao] = await Promise.all([
       api<EstadoEntidade>(`/api/entidades/${encodeURIComponent(id)}`),
-      // Os relatos são um extra: se falharem, a página mostra-se na mesma.
+      // Os relatos, as atualizações enviadas e o link são extras: se falharem, a página
+      // mostra-se na mesma.
       api<RelatoPainel[]>(`/api/relatos?estado=aberto&entidade=${encodeURIComponent(id)}`).catch(
         () => [] as RelatoPainel[],
       ),
+      admin
+        ? api<EnvioPainel[]>(
+            `/api/envios?estado=pendente&entidade=${encodeURIComponent(id)}`,
+          ).catch(() => [] as EnvioPainel[])
+        : Promise.resolve([] as EnvioPainel[]),
+      admin
+        ? api<{ ligacao: { codigo: string; criado_em: string } | null }>(
+            `/api/entidades/${encodeURIComponent(id)}/ligacao`,
+          )
+            .then((r) => r.ligacao)
+            .catch(() => null)
+        : Promise.resolve(null),
     ]);
     const listaHistorico = h("div", {});
     const botaoHistorico = h(
@@ -1192,6 +1511,14 @@ async function mostrarEntidade(id: string): Promise<void> {
         "div",
         { class: "grid gap-6" },
         cabecalho(estado, hoje),
+        ...envios.map((e) =>
+          cartaoEnvio(
+            e,
+            estado.entidade,
+            estado.locais.map((l) => l.local),
+            acoesEnvio(estado),
+          ),
+        ),
         relatos.length > 0 && cartaoRelatos(relatos, id),
         indicadores(estado, hoje),
         h(
@@ -1212,6 +1539,7 @@ async function mostrarEntidade(id: string): Promise<void> {
             cartaoDiasSantos(estado),
             cartaoContactos(estado),
             cartaoLocais(estado),
+            admin && cartaoLigacao(estado, ligacao),
           ),
         ),
         cartao("Histórico de alterações", [listaHistorico], {
@@ -1219,6 +1547,9 @@ async function mostrarEntidade(id: string): Promise<void> {
         }),
       ),
     );
+    // Vindo da lista das atualizações (`#envio-…`): mostra logo esse envio.
+    if (location.hash.startsWith("#envio-"))
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
   } catch (e) {
     if (e instanceof ErroApi && e.estado === 403)
       mostrarErro(conteudo, "Não tem acesso a esta paróquia.");

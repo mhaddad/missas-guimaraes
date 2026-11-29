@@ -6,6 +6,8 @@
  *   a sua. `/admin/paroquia/<id>/` só abre se a pessoa puder ver essa entidade (a API volta a
  *   verificar em cada pedido). As páginas do painel nunca vão para a cache.
  * - Páginas públicas e dados abertos: lê do D1 as entidades e os locais (`locals.dados`).
+ * - Atualização guiada (`/atualizar/`, ADR-006): no link de uma paróquia, a paróquia vem do
+ *   código (`ligacoes`); só os locais publicados. Nunca vai para a cache.
  *
  * Verificado pelo projeto TypeScript do Worker (tipos da Cloudflare), não pelo do site.
  */
@@ -13,6 +15,7 @@ import { env } from "cloudflare:workers";
 import { lerCalendario } from "@missas/dados";
 import type { Calendario } from "@missas/horarios";
 import {
+  entidadeDaLigacao,
   estadoDasParoquias,
   lerEntidade,
   lerLocais,
@@ -30,7 +33,7 @@ interface Contexto {
 }
 
 const LIVRES = new Set(["/admin/entrar/", "/admin/sem-acesso/"]);
-const SO_ADMIN = ["/admin/acessos/", "/admin/relatos/"];
+const SO_ADMIN = ["/admin/acessos/", "/admin/relatos/", "/admin/atualizacoes/"];
 const COM_DADOS = new Set([
   "/",
   "/en/",
@@ -50,6 +53,8 @@ const IGREJA = new RegExp(`^/((?:en|es)/)?igreja/${ID}/$`);
 const FRAGMENTO = new RegExp(`^/fragmentos/(?:pt-PT|en|es)/${ID}/$`);
 /** Página de uma entidade no painel. */
 const PAINEL_PAROQUIA = new RegExp(`^/admin/paroquia/${ID}/$`);
+/** Atualização guiada: o link geral e o de cada paróquia (`/atualizar/<código>/`). */
+const ATUALIZAR = /^\/atualizar\/(?:([^/]+)\/)?$/;
 
 let calendario: Calendario | undefined;
 
@@ -124,6 +129,35 @@ export async function onRequest(
       contexto.locals.eu = { id: eu.id, nome: eu.nome, perfil: eu.perfil, entidades: eu.entidades };
       const resposta = await rotaDoPainel(contexto, bd as D1Database, eu, admin);
       if (resposta) return semCache(resposta);
+    }
+    return semCache(await seguinte());
+  }
+
+  const atualizar = ATUALIZAR.exec(pathname);
+  if (atualizar && bd) {
+    const codigo = atualizar[1] ?? null;
+    if (codigo === null) {
+      const { entidades, locais } = await lerTudo(bd);
+      contexto.locals.atualizar = {
+        codigo,
+        invalido: false,
+        entidades,
+        locais: locais.filter((l) => l.publicar),
+      };
+    } else {
+      const id = await entidadeDaLigacao(bd, codigo);
+      const entidade = id ? (await lerEntidade(bd, id))?.dados : undefined;
+      const locais = entidade
+        ? [...(await lerLocais(bd, entidade.locais)).values()]
+            .map((r) => r.dados)
+            .filter((l) => l.publicar && l.entidade === entidade.id)
+        : [];
+      contexto.locals.atualizar = {
+        codigo,
+        invalido: !entidade || locais.length === 0,
+        entidades: entidade && locais.length ? [entidade] : [],
+        locais,
+      };
     }
     return semCache(await seguinte());
   }

@@ -4,6 +4,7 @@
  * saem, e o site mostra as novas em português.
  */
 import { LIMITES_CONTACTOS } from "@missas/dados/contactos";
+import type { MoradaEnviada } from "@missas/dados/envio";
 import { iguais, type Local } from "@missas/horarios";
 import { h } from "./painel-comum.ts";
 import {
@@ -16,7 +17,7 @@ import {
 } from "./painel-modal.ts";
 
 /** Região aceite pelo esquema (concelhos de Guimarães e Vizela, com folga). */
-const LIMITES_GEO = { lat: [41.3, 41.62], lon: [-8.5, -8.15] } as const;
+export const LIMITES_GEO = { lat: [41.3, 41.62], lon: [-8.5, -8.15] } as const;
 const CODIGO_POSTAL = /^\d{4}(-\d{3})?$/;
 const NUMERO = String.raw`-?\d+(?:[.,]\d+)?`;
 const COORDENADAS = new RegExp(String.raw`^\s*(${NUMERO})\s*(?:[,;]\s*|\s+)(${NUMERO})\s*$`);
@@ -38,9 +39,13 @@ export function lerCoordenadas(texto: string): { lat: number; lon: number } | nu
 export function abrirMorada(opcoes: {
   dialogo: HTMLDialogElement;
   escolhido: LocalComSha;
+  /** O que a paróquia enviou (atualização guiada): preenche a morada para rever. */
+  proposta?: MoradaEnviada;
 }): Promise<Alteracao | null> {
-  const { escolhido } = opcoes;
+  const { escolhido, proposta } = opcoes;
   const { local } = escolhido;
+  // Valores iniciais dos campos de texto: os propostos (se houver) ou os atuais.
+  const inicial = proposta ?? local;
   const texto = (nome: string, valor: string | null | undefined, extra = {}) =>
     h("input", {
       type: "text",
@@ -120,20 +125,35 @@ export function abrirMorada(opcoes: {
     titulo: `Morada e localização · ${local.nome}`,
     textoGravar: "Gravar",
     campos: [
-      campo("Morada", texto("morada", local.morada, { autocomplete: "street-address" })),
+      proposta
+        ? h(
+            "div",
+            { class: "grid gap-1 rounded-cartao bg-azul-fundo p-3 text-azul-texto" },
+            h("p", {}, "Preenchido com o que a paróquia enviou. Reveja antes de gravar."),
+            proposta.mapa_errado
+              ? h(
+                  "p",
+                  { class: "font-semibold" },
+                  "A paróquia diz que o ponto no mapa está errado.",
+                )
+              : null,
+            proposta.nota_mapa ? h("p", {}, `Onde fica: ${proposta.nota_mapa}`) : null,
+          )
+        : null,
+      campo("Morada", texto("morada", inicial.morada, { autocomplete: "street-address" })),
       h(
         "div",
         { class: "grid gap-4 sm:grid-cols-3" },
         campo(
           "Código postal",
-          texto("codigo_postal", local.codigo_postal, {
+          texto("codigo_postal", inicial.codigo_postal, {
             inputmode: "numeric",
             placeholder: "4800-001",
             maxlength: "8",
           }),
         ),
-        campo("Localidade", texto("localidade", local.localidade)),
-        campo("Freguesia", texto("freguesia", local.freguesia)),
+        campo("Localidade", texto("localidade", inicial.localidade)),
+        campo("Freguesia", texto("freguesia", inicial.freguesia)),
       ),
       h(
         "div",

@@ -60,8 +60,11 @@ export function abrirContactos(opcoes: {
   dialogo: HTMLDialogElement;
   entidade: string;
   atuais: ContactosPublicos;
+  /** O que a paróquia enviou (atualização guiada): preenche o formulário para rever. */
+  propostos?: ContactosPublicos;
 }): Promise<MudancaContactos | null> {
   const { dialogo, atuais } = opcoes;
+  const iniciais = opcoes.propostos ?? atuais;
   const idTitulo = novoId("titulo");
   const resumo = h("div", { class: "grid gap-2", "aria-live": "polite" });
   const gravar = h("button", { type: "submit", class: "botao-primario" }, "Gravar");
@@ -99,14 +102,21 @@ export function abrirContactos(opcoes: {
         { class: "text-texto-secundario" },
         "Estes contactos aparecem na página da paróquia, para quem a visita. Não ponha contactos pessoais sem autorização.",
       ),
+      opcoes.propostos
+        ? h(
+            "p",
+            { class: "rounded-cartao bg-azul-fundo p-3 text-azul-texto" },
+            "Preenchido com o que a paróquia enviou. Reveja antes de gravar.",
+          )
+        : null,
       campo(
         "Responsáveis",
-        areaTexto("responsaveis", atuais.responsaveis, 3),
+        areaTexto("responsaveis", iniciais.responsaveis, 3),
         "Um por linha, com a função. Por exemplo: Pe. João Silva (pároco).",
       ),
       campo(
         "Telefones",
-        areaTexto("telefones", atuais.telefones_publicos, 2),
+        areaTexto("telefones", iniciais.telefones_publicos, 2),
         "Um por linha. Fixo ou telemóvel, com os 9 algarismos.",
       ),
       campo(
@@ -115,7 +125,7 @@ export function abrirContactos(opcoes: {
           type: "email",
           name: "email",
           class: "campo",
-          value: atuais.email ?? "",
+          value: iniciais.email ?? "",
           autocomplete: "off",
           maxlength: String(LIMITES_CONTACTOS.email),
         }),
@@ -127,7 +137,7 @@ export function abrirContactos(opcoes: {
           name: "site",
           class: "campo",
           inputmode: "url",
-          value: atuais.site ?? "",
+          value: iniciais.site ?? "",
           placeholder: "https://",
           maxlength: String(LIMITES_CONTACTOS.site),
         }),

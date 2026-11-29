@@ -131,6 +131,14 @@
   "alteracaoNova": "{data}: {tipo} at {hora}",
   "notas": "Notes",
   "emPortugues": "(in Portuguese)",
+  "abertura": "Open outside Mass times",
+  "aberturaSoMissas": "Only open for Mass.",
+  "aberturaPara": "For",
+  "motivosAbertura": {
+    "visitas": "visits",
+    "oracao": "personal prayer",
+    "adoracao": "adoration of the Blessed Sacrament"
+  },
   "solenidadesTitulo": "Upcoming holy days and solemnities",
   "solenidadesTexto": "On holy days of obligation, as on Sundays, Catholics are called to take part in Mass.",
   "verHorarios": "See times",

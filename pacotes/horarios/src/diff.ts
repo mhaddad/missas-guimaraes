@@ -154,6 +154,12 @@ export function descreverAlteracao(a: Alteracao): string {
           : "📝 Traduções das notas alteradas";
       if (a.campo === "publicar")
         return a.depois === true ? "👁️ Volta a aparecer no site" : "🚫 Escondido do site";
+      if (a.campo === "abertura")
+        return a.depois == null
+          ? "🚪 Horário de abertura retirado"
+          : a.antes == null
+            ? "🚪 Horário de abertura indicado"
+            : "🚪 Horário de abertura alterado";
       return `Campo ${a.campo} alterado`;
   }
 }

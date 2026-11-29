@@ -5,6 +5,7 @@
  */
 import type { Local } from "@missas/horarios";
 import { TEXTOS, type Idioma } from "../i18n/index.ts";
+import { descreverPeriodo, ordenarPeriodos } from "../lib/abertura.ts";
 import { blocosHorario, descreverExcecao, notasDoLocal } from "../lib/detalhe.ts";
 
 interface Props {
@@ -21,6 +22,7 @@ const t = TEXTOS[idioma];
 const blocos = blocosHorario(local, idioma, hoje);
 const excecoes = local.excecoes.filter((e) => e.data >= hoje).slice(0, 6);
 const notas = notasDoLocal(local, idioma);
+const abertura = local.abertura ?? null;
 ---
 
 <section>
@@ -59,6 +61,31 @@ const notas = notasDoLocal(local, idioma);
   <Titulo class="font-semibold">{t.diasSantosTitulo}</Titulo>
   <p class="text-texto-secundario">{t.regimes[local.dias_santos ?? "null"]}</p>
 </section>
+{abertura && (
+  <section>
+    <Titulo class="font-semibold">{t.abertura}</Titulo>
+    {abertura.periodos.length === 0 ? (
+      <p class="text-texto-secundario">{t.aberturaSoMissas}</p>
+    ) : (
+      <ul class="mt-1 list-disc pl-5">
+        {ordenarPeriodos(abertura.periodos).map((p) => (
+          <li>{descreverPeriodo(p, idioma)}</li>
+        ))}
+      </ul>
+    )}
+    {abertura.motivos && abertura.motivos.length > 0 && (
+      <p class="text-texto-secundario">
+        {t.aberturaPara}: {abertura.motivos.map((m) => t.motivosAbertura[m]).join(", ")}
+      </p>
+    )}
+    {abertura.nota && (
+      <p class="text-texto-secundario">
+        {abertura.nota}
+        {idioma !== "pt-PT" && ` ${t.emPortugues}`}
+      </p>
+    )}
+  </section>
+)}
 {excecoes.length > 0 && (
   <section>
     <Titulo class="font-semibold">{t.proximasAlteracoes}</Titulo>
